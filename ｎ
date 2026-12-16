@@ -5,14 +5,22 @@ tar xjf nmap-7.95.tar.bz2
 cd nmap-7.95          # ← この中に configure がある
 
 64Bit
-sudo docker run --rm --platform linux/amd64 -v "$PWD":/src -w /src alpine sh -c \
-  'apk add --no-cache build-base linux-headers libpcap-dev &&
-   ./configure --without-openssl --without-zenmap &&
-   make -C nbase &&
-   make -C nsock/src &&
-   make -C liblua &&
-   make -C ncat LDFLAGS="-static" &&
-   cp ncat/ncat ncat64 && strip ncat64'
+sudo docker run --rm --pull always --platform linux/amd64 -v "$PWD":/src alpine sh -c '
+  set -e
+  echo "arch: $(apk --print-arch)"
+  apk add --no-cache build-base linux-headers libpcap-dev file
+  cp -a /src /tmp/b && cd /tmp/b
+  find . \( -name "*.o" -o -name "*.a" -o -name config.cache \) -type f -delete
+  rm -f ncat/ncat
+  ./configure --without-openssl --without-zenmap
+  make -C nbase
+  make -C nsock/src
+  make -C liblua
+  make -C ncat LDFLAGS="-static"
+  strip ncat/ncat
+  cp ncat/ncat /src/ncat64
+  file /src/ncat64
+'
 
 
 clen
