@@ -1,0 +1,33 @@
+mkdir ~/ncat-build && cd ~/ncat-build
+
+wget https://nmap.org/dist/nmap-7.95.tar.bz2
+tar xjf nmap-7.95.tar.bz2
+cd nmap-7.95          # ← この中に configure がある
+
+64Bit
+sudo docker run --rm --platform linux/amd64 -v "$PWD":/src -w /src alpine sh -c \
+  'apk add --no-cache build-base linux-headers libpcap-dev &&
+   ./configure --without-openssl --without-zenmap &&
+   make -C nbase &&
+   make -C nsock/src &&
+   make -C liblua &&
+   make -C ncat LDFLAGS="-static" &&
+   cp ncat/ncat ncat64 && strip ncat64'
+
+
+clen
+sudo docker run --rm --platform linux/386 -v "$PWD":/src -w /src alpine sh -c \
+  './configure >/dev/null 2>&1; make distclean'
+
+
+32Bit
+
+sudo docker run --rm --platform linux/386 -v "$PWD":/src -w /src alpine sh -c \
+  'apk add --no-cache build-base linux-headers libpcap-dev &&
+   ./configure --without-openssl --without-zenmap &&
+   make -C nbase &&
+   make -C nsock/src &&
+   make -C liblua &&
+   make -C ncat LDFLAGS="-static" &&
+   cp ncat/ncat ncat32 && strip ncat32'
+
