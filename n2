@@ -1,0 +1,130 @@
+QEMUを有効化
+sudo docker run --privileged --rm tonistiigi/binfmt --install arm,arm64
+
+git clone --depth 1 https://github.com/nmap/nmap
+cd nmap
+
+arm32
+sudo docker run --rm --platform linux/arm/v7 -v "$PWD":/src -w /src alpine sh -c '
+  apk add --no-cache build-base linux-headers libpcap-dev file &&
+  cp -a /src /tmp/b && cd /tmp/b &&
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat &&
+  ./configure --without-openssl --without-zenmap &&
+  make -C nbase && make -C nsock/src && make -C liblua &&
+  make -C ncat LDFLAGS="-static" &&
+  strip ncat/ncat && cp ncat/ncat /src/ncat-armhf && file /src/ncat-armhf'
+
+arm64
+sudo docker run --rm --platform linux/arm64 -v "$PWD":/src -w /src alpine sh -c '
+  apk add --no-cache build-base linux-headers libpcap-dev file &&
+  cp -a /src /tmp/b && cd /tmp/b &&
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat &&
+  ./configure --without-openssl --without-zenmap &&
+  make -C nbase && make -C nsock/src && make -C liblua &&
+  make -C ncat LDFLAGS="-static" &&
+  strip ncat/ncat && cp ncat/ncat /src/ncat-arm64 && file /src/ncat-arm64'
+
+arm32-ssl
+sudo docker run --rm --platform linux/arm/v7 -v "$PWD":/src -w /src alpine sh -c '
+  apk add --no-cache build-base linux-headers libpcap-dev openssl-dev openssl-libs-static file &&
+  cp -a /src /tmp/b && cd /tmp/b &&
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat &&
+  ./configure --without-zenmap &&
+  make -C nbase && make -C nsock/src && make -C liblua &&
+  make -C ncat LDFLAGS="-static" &&
+  strip ncat/ncat && cp ncat/ncat /src/ncat-armhf-ssl && file /src/ncat-armhf-ssl'
+
+arm64-ssl
+sudo docker run --rm --platform linux/arm64 -v "$PWD":/src -w /src alpine sh -c '
+  apk add --no-cache build-base linux-headers libpcap-dev openssl-dev openssl-libs-static file &&
+  cp -a /src /tmp/b && cd /tmp/b &&
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat &&
+  ./configure --without-zenmap &&
+  make -C nbase && make -C nsock/src && make -C liblua &&
+  make -C ncat LDFLAGS="-static" &&
+  strip ncat/ncat && cp ncat/ncat /src/ncat-arm64-ssl && file /src/ncat-arm64-ssl'
+
+mips32 be
+sudo docker run --rm --platform linux/amd64 -v "$PWD":/src -w /src debian:bookworm sh -c '
+  apt-get update && apt-get install -y make binutils gcc-mips-linux-gnu file &&
+  cp -a /src /tmp/b && cd /tmp/b &&
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat &&
+  H=mips-linux-gnu &&
+  ./configure --host=$H CC=$H-gcc --without-openssl --without-zenmap --with-libpcap=included &&
+  make -C libpcap && make -C nbase && make -C nsock/src &&
+  make -C liblua CC="$H-gcc -std=gnu99" &&
+  make -C ncat LDFLAGS="-static -L../libpcap" &&
+  $H-strip ncat/ncat && cp ncat/ncat /src/ncat-mips && file /src/ncat-mips'
+
+mips32 le
+sudo docker run --rm --platform linux/amd64 -v "$PWD":/src -w /src debian:bookworm sh -c '
+  apt-get update && apt-get install -y make binutils gcc-mipsel-linux-gnu file &&
+  cp -a /src /tmp/b && cd /tmp/b &&
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat &&
+  H=mipsel-linux-gnu &&
+  ./configure --host=$H CC=$H-gcc --without-openssl --without-zenmap --with-libpcap=included &&
+  make -C libpcap && make -C nbase && make -C nsock/src &&
+  make -C liblua CC="$H-gcc -std=gnu99" &&
+  make -C ncat LDFLAGS="-static -L../libpcap" &&
+  $H-strip ncat/ncat && cp ncat/ncat /src/ncat-mipsel && file /src/ncat-mipsel'
+
+mips32 le ssl
+sudo docker run --rm --platform linux/amd64 -v "$PWD":/src -w /src debian:bookworm sh -c '
+  set -e
+  apt-get update && apt-get install -y make binutils gcc-mipsel-linux-gnu perl git file
+  H=mipsel-linux-gnu
+  # 1) MIPS用 静的OpenSSL をクロスビルド
+  git clone --depth 1 -b openssl-3.0.15 https://github.com/openssl/openssl.git /tmp/ossl
+  cd /tmp/ossl
+  ./Configure linux-mips32 no-shared no-dso no-tests \
+    --cross-compile-prefix=$H- --prefix=/opt/ssl
+  make -j"$(nproc)" build_generated
+  make -j"$(nproc)" libcrypto.a libssl.a
+  make install_dev
+  # 2) ncat をビルド（-latomic が必須）
+  cp -a /src /tmp/b && cd /tmp/b
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat
+  ./configure --host=$H CC=$H-gcc --without-zenmap --without-ndiff \
+    --with-libpcap=included --with-openssl=/opt/ssl LIBS="-latomic"
+  make -C libpcap && make -C nbase && make -C nsock/src
+  make -C liblua CC="$H-gcc -std=gnu99"
+  make -C ncat LDFLAGS="-static -L../libpcap -L/opt/ssl/lib"
+  $H-strip ncat/ncat && cp ncat/ncat /src/ncat-mipsel-ssl && file /src/ncat-mipsel-ssl
+'
+
+mips32 be ssl
+sudo docker run --rm --platform linux/amd64 -v "$PWD":/src -w /src debian:bookworm sh -c '
+  set -e
+  apt-get update && apt-get install -y make binutils gcc-mips-linux-gnu perl git file
+  H=mips-linux-gnu
+  git clone --depth 1 -b openssl-3.0.15 https://github.com/openssl/openssl.git /tmp/ossl
+  cd /tmp/ossl
+  ./Configure linux-mips32 no-shared no-dso no-tests \
+    --cross-compile-prefix=$H- --prefix=/opt/ssl
+  make -j"$(nproc)" build_generated
+  make -j"$(nproc)" libcrypto.a libssl.a
+  make install_dev
+  cp -a /src /tmp/b && cd /tmp/b
+  find . \( -name "*.o" -o -name "*.a" \) -delete; rm -f ncat/ncat
+  ./configure --host=$H CC=$H-gcc --without-zenmap --without-ndiff \
+    --with-libpcap=included --with-openssl=/opt/ssl LIBS="-latomic"
+  make -C libpcap && make -C nbase && make -C nsock/src
+  make -C liblua CC="$H-gcc -std=gnu99"
+  make -C ncat LDFLAGS="-static -L../libpcap -L/opt/ssl/lib"
+  $H-strip ncat/ncat && cp ncat/ncat /src/ncat-mips-ssl && file /src/ncat-mips-ssl
+'
+
+# 1. 自己署名証明書（cert.pem）と秘密鍵（key.pem）の生成
+openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem \
+  -days 30 -nodes -subj "/CN=localhost"
+
+# 2. サーバー側（ポート 4443 で SSL 待ち受け）
+ncat --ssl --ssl-cert cert.pem --ssl-key key.pem -l -p 4443 -v
+
+# 3a. クライアント側：自己署名証明書を信頼して検証接続
+ncat --ssl --ssl-trustfile cert.pem 127.0.0.1 4443 -v
+
+# 3b. クライアント側：証明書検証をスキップして疎通・バナー確認（検証用）
+ncat --ssl 127.0.0.1 4443 -v
+
+
