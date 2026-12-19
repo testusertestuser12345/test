@@ -1,0 +1,60 @@
+アーキテクチャ
+ミラーを固定
+echo "deb http://kali.download/kali kali-rolling main contrib non-free non-free-firmware" | sudo tee /etc/apt/sources.list
+sudo apt update
+sudo ./qemu-arch-lab.sh deps
+
+最初から
+echo "deb http://kali.download/kali kali-rolling main contrib non-free non-free-firmware" | sudo tee /etc/apt/sources.list
+sudo apt update
+cp /mnt/hgfs/share/qemu-arch-lab.sh ~/
+cd ~
+chmod +x qemu-arch-lab.sh
+sudo ./qemu-arch-lab.sh deps
+
+ビルド（アーキテクチャごとに1回）
+sudo ./qemu-arch-lab.sh build armhf     # arm32
+sudo ./qemu-arch-lab.sh build arm64     # arm64
+sudo ./qemu-arch-lab.sh build mipsel    # mips32le
+sudo ./qemu-arch-lab.sh build mips      # mips32be
+sudo ./qemu-arch-lab.sh build riscv64   # riscv64
+sudo ./qemu-arch-lab.sh build i386      # x86 32bit
+
+起動
+sudo ./qemu-arch-lab.sh run arm64       # アーキテクチャ名を変えれば他も同じ
+
+使用するコマンド
+root                  # ログインプロンプトでユーザー名を入力（パスワードなし）
+/root/check.sh        # 厳密に再現できているか確認
+uname -m              # アーキテクチャ（例: aarch64）
+uname -r              # ゲストのカーネルのバージョン
+file /bin/ls          # バイナリの形式（mipsel と mips の見分けにも使う）
+cat /proc/cpuinfo     # CPU情報
+ip a                  # ネットワークの状態（10.0.2.x が割り当てられれば外に出られる）
+
+
+exit                  # ログアウト（Ctrl-d でも同じ）。VMは動いたまま
+poweroff              # ゲストをシャットダウンし、QEMUも終了して Kali に戻る
+
+
+
+
+
+
+
+検証
+arm32
+・ncat-armhf 
+・ncat-armhf-ssl
+エミュレーション
+・dlink DIR868LWB1_FW200KR-K07.bin (arm32)
+結果
+・ncat-armhf 〇
+
+・ncat-armhf-ssl　成功
+証明書
+openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem \
+  -days 30 -nodes -subj "/CN=localhost"
+コマンド
+./ncat-armhf-ssl --ssl --ssl-cert cert.pem --ssl-key key.pem -l -p 4443 -v
+./ncat-armhf-ssl --ssl 127.0.0.1 4443 -v -e /bin/sh
